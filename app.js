@@ -146,6 +146,7 @@ let ratingBreakEndsAt = 0;
 let ratingBreakTimer;
 let invitation;
 let invitationError = false;
+let isInvitedParticipant = false;
 let cloud;
 let finishingCloud = false;
 const resumeInviteKey = "composition-app.resume-invite";
@@ -168,7 +169,8 @@ function showScreen(stage, screen = screens[stage]) {
   const isLaterTask = isTaskIntroduction && participantSession.currentTask !== participantSession.tasks[0];
   const isPostSurvey = stage === "post-survey";
   const returnsToMenu = entryReturnStages.has(stage) && !isLaterTask && !(isPostSurvey && postSurveySession);
-  preparationActions.hidden = !isBaseline && !isHorizontal && stage !== "variant-preview" && !returnsToMenu;
+  preparationActions.hidden = isInvitedParticipant ||
+    (!isBaseline && !isHorizontal && stage !== "variant-preview" && !returnsToMenu);
   openBaseline.hidden = !isLibrary;
   backToMenu.textContent = returnsToMenu ? "入口に戻る" : "実験準備に戻る";
   libraryPanel.hidden = !isLibrary && !isBaseline && !isHorizontal;
@@ -257,6 +259,7 @@ function showTrial() {
     mode === "placement" && trial_number === trial.trialNumber
   );
   if (mode === "placement") {
+    confirmPlacement.disabled = true;
     if (cloud) trial.adjustment = createPlacementAdjustment(trial);
     composition = trial.adjustment;
     if (savedPlacement) {
@@ -745,6 +748,7 @@ canvas.addEventListener("pointerup", (event) => {
 
   const point = canvasPoint(event);
   moveDraggedShape(point);
+  if (isPlacementStage()) confirmPlacement.disabled = false;
   if (!drag.moved) {
     if (isHorizontalStage()) selectHorizontalCircle(drag.shape.id);
     if (isEditorStage()) selectCanvasCircle(drag.shape.id);
@@ -869,6 +873,7 @@ document.querySelector("#open-preparation").addEventListener("click", () => {
 openBaseline.addEventListener("click", () => openBaselineEditor());
 
 backToMenu.addEventListener("click", () => {
+  if (isInvitedParticipant) return;
   stopDrag();
   cloud?.stop();
   cloud = undefined;
@@ -883,7 +888,8 @@ function openParticipantStart(entry) {
   if (entry === "full" && invitation) sessionStorage.setItem(resumeInviteKey, "1");
   participantStartForm.reset();
   participantStartError.hidden = true;
-  const title = entry === "full" ? "一連の実験" : entry === "placement" ? screens["participant-placement"].title : screens["participant-start"].title;
+  const title = isInvitedParticipant ? "実験参加" : entry === "full" ? "一連の実験" :
+    entry === "placement" ? screens["participant-placement"].title : screens["participant-start"].title;
   showScreen("participant-start", { title, instructions: "" });
 }
 
@@ -946,16 +952,20 @@ async function finishCloudExperiment() {
     await cloud.finish();
     cloud.stop();
     cloud = undefined;
-    invitation = undefined;
-    sessionStorage.removeItem(resumeInviteKey);
     postSurveySession = null;
-    showScreen("complete", { ...screens.complete, title: "実験終了" });
+    showInvitedCompletion();
   } catch {
     showSaveError(new Error("保存の確認が完了していません。接続を確認し、もう一度「回答を終了する」を押してください。"));
   } finally {
     finishingCloud = false;
     button.disabled = false;
   }
+}
+
+function showInvitedCompletion() {
+  invitation = undefined;
+  sessionStorage.setItem(resumeInviteKey, "completed");
+  showScreen("complete", { ...screens.complete, title: "実験終了" });
 }
 
 showPlacementTarget.addEventListener("click", () => {
@@ -973,7 +983,7 @@ resetPlacement.addEventListener("click", () => {
 });
 
 confirmPlacement.addEventListener("click", () => {
-  if (!isPlacementStage()) return;
+  if (!isPlacementStage() || confirmPlacement.disabled) return;
   stopDrag();
   canvas.removeAttribute("data-hovering");
   if (cloud) {
@@ -1118,9 +1128,7 @@ participantStartForm.addEventListener("submit", async (event) => {
         return;
       }
       if (connected.completed) {
-        invitation = undefined;
-        sessionStorage.removeItem(resumeInviteKey);
-        showScreen("complete", { ...screens.complete, title: "実験終了" });
+        showInvitedCompletion();
         return;
       }
       cloud = connected;
@@ -1304,8 +1312,14 @@ window.addEventListener("online", flushCloud);
 
 try {
   const openedFromInvite = new URLSearchParams(window.location.hash.slice(1)).has("invite");
+  const resumeStatus = sessionStorage.getItem(resumeInviteKey);
+  isInvitedParticipant = openedFromInvite || Boolean(resumeStatus);
+  if (openedFromInvite) sessionStorage.setItem(resumeInviteKey, "1");
   invitation = loadInvitation(window.location, window.history, sessionStorage);
-  if (invitation && (openedFromInvite || sessionStorage.getItem(resumeInviteKey))) {
+  if (isInvitedParticipant && !openedFromInvite && resumeStatus === "completed" && !invitation) {
+    showInvitedCompletion();
+  } else if (isInvitedParticipant) {
+    if (!invitation) throw new ExperimentStartError("招待リンクを確認してください。");
     openParticipantStart("full");
     const previous = previousParticipantCode(sessionStorage);
     if (previous) {
@@ -1315,6 +1329,7 @@ try {
   }
 } catch {
   invitationError = true;
+  isInvitedParticipant = true;
   openParticipantStart("full");
   participantStartError.textContent = "招待リンクを確認し、新しいタブで開き直してください。";
   participantStartError.hidden = false;
