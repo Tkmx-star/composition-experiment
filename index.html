@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="composition-experiment-endpoint" content="">
+    <title>構図エディター</title>
+    <link rel="stylesheet" href="./styles.css?v=30">
+    <script type="module" src="./app.js?v=34"></script>
+  </head>
+  <body>
+    <main class="workspace" data-stage="menu">
+      <header class="page-header">
+        <div>
+          <h1 id="screen-title" tabindex="-1">構図エディター</h1>
+          <p id="instructions" hidden></p>
+        </div>
+        <div class="preparation-actions" hidden>
+          <button id="open-baseline" type="button" hidden>基準構図を作成</button>
+          <button id="back-to-menu" type="button">入口に戻る</button>
+        </div>
+      </header>
+      <p id="experiment-save-error" class="form-error" role="alert" hidden></p>
+
+      <nav id="experiment-entries" class="experiment-entries" aria-label="実験の入口">
+        <button id="open-preparation" type="button">実験準備</button>
+        <button id="start-full-experiment" type="button">一連の実験</button>
+        <button id="start-experiment" type="button">実験実施</button>
+        <button id="start-placement-task" type="button">配置操作課題</button>
+        <button id="preview-post-survey" type="button">実験後アンケート</button>
+      </nav>
+
+      <section id="participant-start" class="panel participant-start" aria-labelledby="screen-title" hidden>
+        <form id="participant-start-form" class="rating-content">
+          <label for="participant-id">参加者ID</label>
+          <input id="participant-id" name="participantId" type="text" required>
+          <p id="participant-start-error" class="form-error" role="alert" hidden></p>
+          <button type="submit">説明を見る</button>
+        </form>
+      </section>
+
+      <section id="task-instructions" class="panel rating-content task-instructions" aria-labelledby="screen-title" hidden>
+        <div id="rating-instructions-copy" class="task-instructions-copy" hidden>
+          <div>
+            <h2>課題内容</h2>
+            <p>これから<span id="rating-stimulus-count"></span>枚の構図を1枚ずつ提示します。それぞれの構図について、3つの質問に7段階で回答してください。</p>
+          </div>
+          <div>
+            <h2>回答時の注意事項</h2>
+            <ul>
+              <li>実験中は、ブラウザを全画面表示にしてください。</li>
+              <li>回答に正解・不正解はありません。</li>
+              <li>あまり深く考え込まず、直感的な印象に基づいて回答してください。</li>
+              <li>回答時間に制限はありません。</li>
+              <li>5枚の評価が終了するごとに、短い休憩を設けます。</li>
+            </ul>
+          </div>
+        </div>
+        <div id="placement-instructions-copy" class="task-instructions-copy" hidden>
+          <div>
+            <h2>課題内容</h2>
+            <p>最初に青いリングで示された円を横にドラッグし、構図全体が最も魅力的に見える位置を選んでください。そのままの配置でも決定できます。</p>
+          </div>
+          <div>
+            <h2>回答方法</h2>
+            <p>「配置を決定」を押したら、構図について3つの質問に7段階で回答してください。</p>
+          </div>
+        </div>
+        <button id="begin-task" type="button">課題を開始する</button>
+      </section>
+
+      <section id="rating-break" class="panel rating-content rating-break" aria-labelledby="rating-break-title" hidden>
+        <h1 id="rating-break-title" tabindex="-1">休憩</h1>
+        <p id="rating-break-message" role="status"></p>
+        <button id="resume-rating" type="button" disabled>再開する</button>
+      </section>
+
+      <form id="post-survey" class="post-survey" aria-labelledby="screen-title" hidden>
+        <p class="post-survey-note">自由記述は任意です。思いつかない場合は、空欄のままで構いません。</p>
+
+        <section class="panel" aria-labelledby="post-impression-title">
+          <header class="panel-header"><h2 id="post-impression-title">構図の印象</h2></header>
+          <div class="rating-content post-survey-questions">
+            <label class="text-response">
+              <span class="post-survey-question-text">1. どのような構図を魅力的だと感じましたか？</span>
+              <textarea name="appealingCompositions" rows="3"></textarea>
+            </label>
+            <label class="text-response">
+              <span class="post-survey-question-text">2. どのような構図に違和感を覚えましたか？</span>
+              <textarea name="discomfortingCompositions" rows="3"></textarea>
+            </label>
+            <label class="text-response">
+              <span class="post-survey-question-text">3. 提示された構図に、どのような配置上の規則があると感じましたか？</span>
+              <textarea name="perceivedRules" rows="3"></textarea>
+            </label>
+            <label class="text-response">
+              <span class="post-survey-question-text">4. 配置操作課題では、何を基準に円の位置を決めましたか？</span>
+              <textarea name="placementCriteria" rows="3"></textarea>
+            </label>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="post-method-title">
+          <header class="panel-header"><h2 id="post-method-title">実験方法</h2></header>
+          <div class="rating-content post-survey-questions">
+            <fieldset class="survey-question">
+              <legend>5. 実験の途中で、構図の見方や評価基準は変化しましたか？</legend>
+              <div class="post-survey-choices">
+                <label><input type="radio" name="criteriaChanged" value="yes" required>変化した</label>
+                <label><input type="radio" name="criteriaChanged" value="no">変化しなかった</label>
+                <label><input type="radio" name="criteriaChanged" value="unsure">分からない</label>
+              </div>
+              <label class="text-response" id="criteria-change-details" hidden>
+                <span class="post-survey-question-text">どのように変化しましたか？</span>
+                <textarea name="criteriaChangeDetails" rows="3" disabled></textarea>
+              </label>
+            </fieldset>
+            <fieldset class="survey-question" aria-describedby="fatigue-scale">
+              <legend>6. 構図の評価を行う中で、どの程度疲れを感じましたか？</legend>
+              <div class="survey-options" data-question="fatigue"></div>
+              <p class="survey-endpoints" id="fatigue-scale"><span>まったく疲れを感じなかった</span><span>非常に強く疲れを感じた</span></p>
+            </fieldset>
+            <fieldset class="survey-question" aria-describedby="break-length-scale">
+              <legend>7. 構図評価課題中の20秒間の休憩について、時間の長さをどう感じましたか？</legend>
+              <div class="survey-options" data-question="breakLength"></div>
+              <p class="survey-endpoints survey-endpoints-with-midpoint" id="break-length-scale"><span>非常に短い</span><span>ちょうどよい</span><span>非常に長い</span></p>
+            </fieldset>
+            <fieldset class="survey-question" aria-describedby="movement-ease-scale">
+              <legend>8. 円の移動操作はどの程度行いやすかったですか？</legend>
+              <div class="survey-options" data-question="movementEase"></div>
+              <p class="survey-endpoints" id="movement-ease-scale"><span>非常に操作しにくかった</span><span>非常に操作しやすかった</span></p>
+            </fieldset>
+            <label class="text-response">
+              <span class="post-survey-question-text">9. 質問の意味や回答方法について、分かりにくい点や気になった点はありましたか？</span>
+              <textarea name="clarityFeedback" rows="3"></textarea>
+            </label>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="post-demographics-title">
+          <header class="panel-header"><h2 id="post-demographics-title">参加者の基本情報</h2></header>
+          <div class="rating-content post-survey-questions">
+            <fieldset class="survey-question">
+              <legend>10. 年齢</legend>
+              <div class="post-survey-choices">
+                <label><input type="number" name="age" min="0" step="1" inputmode="numeric" aria-label="年齢（歳）" required>歳</label>
+                <label><input type="checkbox" name="ageDeclined">回答しない</label>
+              </div>
+            </fieldset>
+            <fieldset class="survey-question">
+              <legend>11. 美術・デザインを学んだ経験はありますか？</legend>
+              <div class="post-survey-choices art-experience-choices">
+                <label><input type="radio" name="artExperience" value="general-only" required>学校の一般的な授業以外では学んだことがない</label>
+                <label><input type="radio" name="artExperience" value="non-specialized">独学や大学の授業などで学んだ経験があるが、専門的には学んでいない</label>
+                <label><input type="radio" name="artExperience" value="specialized">専門的に学んだ経験がある</label>
+                <label><input type="radio" name="artExperience" value="declined">回答しない</label>
+              </div>
+            </fieldset>
+          </div>
+        </section>
+
+        <button type="submit">回答を終了する</button>
+      </form>
+
+      <div class="panels">
+        <section class="panel canvas-panel" aria-labelledby="canvas-title">
+          <header class="panel-header">
+            <h2 id="canvas-title">キャンバス</h2>
+            <div class="canvas-tools">
+              <button id="delete-selected-circle" type="button" disabled data-experimenter-only>選んだ円を削除</button>
+              <button id="delete-right-circles" type="button" disabled data-experimenter-only>右側の円をすべて削除</button>
+              <label data-experimenter-only><input id="center-guide" type="checkbox">中心線を表示</label>
+              <span id="canvas-size" class="canvas-size"></span>
+              <span id="circle-count" class="canvas-size"></span>
+              <span id="preview-distance" class="canvas-size" hidden></span>
+            </div>
+          </header>
+          <form id="layout-settings" class="layout-settings" aria-label="サイズ設定" data-experimenter-only>
+            <label>幅<input name="width" type="number" min="1" step="1" required></label>
+            <label>高さ<input name="height" type="number" min="1" step="1" required></label>
+            <label>円の共通直径<input name="diameter" type="number" min="1" step="1" required></label>
+            <button type="submit">サイズを反映</button>
+            <button id="reset-setup" class="setup-reset" type="button">最初の状態に戻す</button>
+            <p id="size-error" class="size-error" role="alert" hidden></p>
+          </form>
+          <div class="canvas-frame">
+            <canvas id="canvas" aria-label="円の配置">
+              このブラウザーではキャンバスを表示できません。
+            </canvas>
+          </div>
+        </section>
+
+        <section class="panel coordinates-panel" aria-labelledby="coordinates-title" data-experimenter-only>
+          <header class="panel-header">
+            <h2 id="coordinates-title">円の座標</h2>
+            <button id="add-circle" class="setup-control" type="button">円を追加</button>
+          </header>
+          <form id="position-form" class="position-form" aria-label="座標で円を移動">
+            <fieldset disabled>
+              <label>円<select name="circle"></select></label>
+              <label>X<input name="x" type="number" step="any" required></label>
+              <label>Y<input name="y" type="number" step="any" required></label>
+              <div class="position-actions">
+                <button type="submit">座標で移動</button>
+                <button id="add-mirror-circle" type="button">対称位置に一括追加</button>
+              </div>
+            </fieldset>
+          </form>
+          <table aria-describedby="coordinate-note">
+            <thead>
+              <tr>
+                <th scope="col">名前</th>
+                <th scope="col">中心 (x, y)</th>
+                <th scope="col" class="setup-control">操作</th>
+              </tr>
+            </thead>
+            <tbody id="coordinates"></tbody>
+          </table>
+          <p id="coordinate-note">キャンバスの左上を原点とした、各円の中心座標です。</p>
+        </section>
+
+        <section id="horizontal-panel" class="panel" aria-labelledby="horizontal-title" hidden>
+          <header class="panel-header">
+            <h2 id="horizontal-title">円の横移動</h2>
+          </header>
+          <form id="horizontal-form" class="position-form">
+            <fieldset disabled>
+              <label>1段階の移動距離 (px)<input name="distanceStep" type="number" min="1" step="1" required></label>
+              <button type="submit">移動間隔を反映</button>
+              <label>動かす円<select name="circle"></select></label>
+              <label>右への移動距離<select name="offset" disabled></select></label>
+              <div class="position-actions">
+                <button id="reset-horizontal" type="button" disabled>元の位置に戻す</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="horizontal-info" class="horizontal-info" role="status"></p>
+          <table id="horizontal-check-table" hidden aria-label="各段階の確認結果">
+            <thead><tr><th scope="col">距離</th><th scope="col">確認結果</th></tr></thead>
+            <tbody id="horizontal-checks"></tbody>
+          </table>
+        </section>
+
+        <section id="placement-panel" class="panel" aria-labelledby="placement-title" hidden>
+          <header class="panel-header">
+            <h2 id="placement-title">円の配置</h2>
+          </header>
+          <div class="rating-content">
+            <p>最初に青いリングで示された円を横にドラッグし、構図全体が最も魅力的に見える位置を選んでください。そのままの配置でも決定できます。</p>
+            <div class="placement-actions">
+              <button id="show-placement-target" class="setup-reset" type="button">動かす円を確認</button>
+              <button id="reset-placement" class="setup-reset" type="button">元の位置に戻す</button>
+              <button id="confirm-placement" type="button">配置を決定</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="rating-panel" class="panel" aria-labelledby="rating-title" hidden>
+          <header class="panel-header">
+            <h2 id="rating-title">配置の評価</h2>
+          </header>
+          <form id="rating-form" class="rating-content">
+            <fieldset class="survey-question">
+              <legend>この構図をどの程度魅力的だと感じますか？</legend>
+              <div class="survey-options" data-question="appeal"></div>
+              <p class="survey-endpoints"><span>まったく魅力的に感じない</span><span>非常に魅力的に感じる</span></p>
+            </fieldset>
+            <fieldset class="survey-question">
+              <legend>この構図にどの程度違和感を覚えますか？</legend>
+              <div class="survey-options" data-question="discomfort"></div>
+              <p class="survey-endpoints"><span>まったく違和感を覚えない</span><span>非常に強く違和感を覚える</span></p>
+            </fieldset>
+            <fieldset class="survey-question">
+              <legend>この構図はどの程度規則的に見えますか？</legend>
+              <div class="survey-options" data-question="regularity"></div>
+              <p class="survey-endpoints"><span>まったく規則的に見えない</span><span>非常に規則的に見える</span></p>
+            </fieldset>
+            <button id="submit-rating" type="submit" disabled>次へ</button>
+          </form>
+        </section>
+      </div>
+
+      <section id="library-panel" class="panel library-panel" aria-labelledby="library-title" hidden>
+        <header class="panel-header">
+          <h2 id="library-title">構図の保存と登録</h2>
+        </header>
+        <form id="save-composition" class="save-composition">
+          <label>基準構図名<input name="name" type="text" required></label>
+          <button type="submit">基準構図を保存</button>
+        </form>
+        <form id="save-horizontal" class="save-composition">
+          <label>移動後の構図名<input name="name" type="text" required></label>
+          <button type="submit" disabled>移動後の構図を保存</button>
+        </form>
+        <form id="register-compositions" class="register-compositions">
+          <div class="library-transfer">
+            <button id="export-compositions" class="setup-reset" type="button" disabled>構図を書き出す</button>
+            <button id="import-compositions" class="setup-reset" type="button">構図を読み込む</button>
+            <input id="import-compositions-file" type="file" accept=".json,application/json" hidden>
+          </div>
+          <fieldset>
+            <legend>保存した構図から実験に使うものを選択</legend>
+            <label class="select-all-compositions"><input id="select-all-compositions" type="checkbox" disabled>すべて選択</label>
+            <div id="saved-compositions"></div>
+            <p id="library-empty">保存した構図はまだありません。</p>
+          </fieldset>
+          <button type="submit" disabled>実験に登録</button>
+          <button id="unregister-selected" type="button" disabled>選んだ構図の登録を解除</button>
+          <button id="delete-selected-compositions" type="button" disabled>選んだ構図を削除</button>
+          <p id="trial-order-warning" class="form-error trial-order-warning" role="status" hidden>登録済みの構図では、同じ基準構図を連続させずに提示できません。登録する構図の組み合わせを調整してください。</p>
+        </form>
+        <p id="library-status" class="library-status" role="status"></p>
+      </section>
+    </main>
+  </body>
+</html>
