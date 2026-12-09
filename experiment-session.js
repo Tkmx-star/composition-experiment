@@ -1,3 +1,5 @@
+import { randomizeRatingBlocks as orderRatingBlocks } from "./supabase/functions/experiment/rating-order.js?v=1";
+
 function groupByBaseline(compositions) {
   const groups = new Map();
   for (const composition of compositions) {
@@ -20,12 +22,11 @@ export function canArrangeCompositions(compositions) {
   return canArrange(groupByBaseline(compositions), compositions.length);
 }
 
-export function randomizeCompositions(compositions) {
+export function randomizeCompositions(compositions, previous) {
   const groups = groupByBaseline(compositions);
-  if (!canArrange(groups, compositions.length)) return null;
+  if (!canArrange(groups, compositions.length, previous)) return null;
 
   const ordered = [];
-  let previous;
   while (ordered.length < compositions.length) {
     const remaining = compositions.length - ordered.length - 1;
     const candidates = [];
@@ -43,6 +44,14 @@ export function randomizeCompositions(compositions) {
     previous = id;
   }
   return ordered;
+}
+
+export function randomizeRatingBlocks(compositions) {
+  return orderRatingBlocks(
+    compositions,
+    ({ baselineId, id }) => baselineId ?? id,
+    ({ baselineId, offsetX }) => offsetX ?? (baselineId == null ? 0 : undefined),
+  );
 }
 
 export function createExperimentSession(participantId, sequence) {
@@ -94,3 +103,4 @@ export function createExperimentSession(participantId, sequence) {
     },
   };
 }
+

@@ -1,6 +1,6 @@
 import { circleColor, createComposition, createHorizontalAdjustment, createPlacementAdjustment, maxHorizontalStep } from "./composition.js?v=10";
 import { getPlacementTrials, getRegisteredCompositions, setupCompositionLibrary } from "./composition-library.js?v=20";
-import { createExperimentSession, randomizeCompositions } from "./experiment-session.js?v=16";
+import { createExperimentSession, randomizeCompositions, randomizeRatingBlocks } from "./experiment-session.js?v=18";
 import { loadInvitation, measureDisplay, openCloudExperiment, previousParticipantCode, sessionClock, surveyPayload } from "./experiment-client.js?v=1";
 
 const canvas = document.querySelector("#canvas");
@@ -1038,7 +1038,12 @@ function prepareParticipantTrials(mode) {
     return trials;
   }
 
-  const trials = randomizeCompositions(getRegisteredCompositions());
+  const registered = getRegisteredCompositions();
+  const useRatingBlocks = registered.length === fullExperimentRatingCount;
+  const trials = useRatingBlocks ? randomizeRatingBlocks(registered) : randomizeCompositions(registered);
+  if (useRatingBlocks && !trials) {
+    throw new ExperimentStartError("20枚の評価では、5種類の基準構図それぞれについて、0・35・70・105pxの刺激を1枚ずつ登録してください。");
+  }
   if (!trials) {
     throw new ExperimentStartError("同じ基準構図が連続しない提示順を作れません。実験準備で登録内容を確認してください。");
   }
